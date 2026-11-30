@@ -1,12 +1,18 @@
 services:
-  portfolio:
-    image: nginx:alpine
+  web:
+    image: nginx:stable-alpine
     container_name: portfolio-kishmish
     restart: unless-stopped
 
     volumes:
-      - ./app:/usr/share/nginx/html:ro
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./app:/usr/share/nginx/html:ro,Z
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro,Z
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
     networks:
       - inside-net
