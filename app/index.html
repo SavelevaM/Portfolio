@@ -359,6 +359,8 @@
   .card:hover .card-badge { opacity: 1; }
 
   /* ART GRID — Моё творчество */
+  .creativity { margin-top: clamp(40px, 6vw, 72px); }
+  .creativity h2 { margin: 0 0 24px; font-size: clamp(24px, 3vw, 32px); font-weight: 500; }
   .art-grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 20px; align-items: start;
@@ -530,9 +532,6 @@
       <div class="folder-tab" onclick="switchTab('landings', this)">
         Учебные проекты
       </div>
-      <div class="folder-tab" onclick="switchTab('creativity', this)">
-        Моё творчество
-      </div>
     </nav>
 
     <!-- WEBSITES -->
@@ -651,11 +650,11 @@
 
       </div>
     </div>
+  </div>
 
-    <!-- CREATIVITY -->
-    <div class="panel" id="panel-creativity">
-      <!--<div class="panel-desc">В личных проектах нейронки не использую</div>-->
-      <div class="art-grid">
+  <section class="creativity">
+    <h2>Моё творчество</h2>
+    <div class="art-grid">
       <div class="art-card glass"><img src="img/Shrek.jpg" alt="Пиксель-арт: портрет Шрека"></div>
 
       <div>
@@ -688,9 +687,7 @@
         </div>
       </div>
     </div>
-  </div>
-
-  </div>
+  </section>
 
 </div>
 
