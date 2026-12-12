@@ -1,9 +1,29 @@
 #!/usr/bin/env bash
-# Прогнать на СЕРВЕРЕ под root (или через sudo bash deploy-user-setup.sh)
+# Прогнать на СЕРВЕРЕ под root (или через sudo bash deploy-user-setup.sh).
+# Необязательно: DEPLOY_PUBLIC_KEY='ssh-ed25519 ...' bash deploy-user-setup.sh
 set -euo pipefail
 
-DEPLOY_PATH="/opt/portfolio/kishmish"
+DEPLOY_PATH="/opt/projects-prod/portfolio-kishmish"
 DOCKER_NETWORK="inside-net"
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Запустите скрипт под root. Gруппа docker даёт административный доступ к серверу." >&2
+  exit 1
+fi
+
+# rsync нужен на обеих сторонах для загрузки из GitHub Actions.
+if ! command -v rsync >/dev/null; then
+  if command -v dnf >/dev/null; then
+    dnf install -y rsync
+  elif command -v apt-get >/dev/null; then
+    apt-get update
+    apt-get install -y rsync
+  else
+    echo "Установите rsync и повторите запуск." >&2
+    exit 1
+  fi
+fi
+docker compose version
 
 # 1. Пользователь deploy — создаём, если ещё нет
 if id deploy &>/dev/null; then
@@ -33,17 +53,23 @@ else
   echo "Сеть $DOCKER_NETWORK уже существует."
 fi
 
-# 5. SSH-доступ для deploy
-mkdir -p /home/deploy/.ssh
-chmod 700 /home/deploy/.ssh
-touch /home/deploy/.ssh/authorized_keys
-chmod 600 /home/deploy/.ssh/authorized_keys
-chown -R deploy:deploy /home/deploy/.ssh
+# 5. SSH-доступ для deploy. Существующие ключи сохраняются.
+DEPLOY_HOME="$(getent passwd deploy | cut -d: -f6)"
+install -d -m 700 -o deploy -g deploy "$DEPLOY_HOME/.ssh"
+touch "$DEPLOY_HOME/.ssh/authorized_keys"
+if [[ -n "${DEPLOY_PUBLIC_KEY:-}" ]]; then
+  if ! grep -Fqx -- "restrict $DEPLOY_PUBLIC_KEY" "$DEPLOY_HOME/.ssh/authorized_keys"; then
+    printf 'restrict %s\n' "$DEPLOY_PUBLIC_KEY" >> "$DEPLOY_HOME/.ssh/authorized_keys"
+  fi
+fi
+chmod 600 "$DEPLOY_HOME/.ssh/authorized_keys"
+chown -R deploy:deploy "$DEPLOY_HOME/.ssh"
+# SELinux на CentOS требует корректных контекстов для authorized_keys.
+if command -v restorecon >/dev/null; then
+  restorecon -RF "$DEPLOY_HOME/.ssh"
+fi
 
 echo ""
 echo "Готово. Осталось:"
-echo "1) На своей машине: ssh-keygen -t ed25519 -f ~/.ssh/portfolio_deploy -N \"\""
-echo "2) Публичный ключ добавить в /home/deploy/.ssh/authorized_keys на сервере"
-echo "   (можно так: ssh-copy-id -i ~/.ssh/portfolio_deploy.pub deploy@<HOST>)"
-echo "3) Проверить без sudo: ssh deploy@<HOST> docker ps"
-echo "   (если 'permission denied' — перелогинься по SSH, группа docker применяется к новым сессиям)"
+echo "Проверьте вход новым ключом: ssh -i <PRIVATE_KEY> -p 6722 deploy@195.170.195.198 docker ps"
+echo "В GitHub Actions задайте DEPLOY_USER, DEPLOY_HOST, DEPLOY_PORT, DEPLOY_PATH и DEPLOY_SSH_KEY."
